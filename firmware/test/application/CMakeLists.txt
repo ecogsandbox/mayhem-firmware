@@ -101,10 +101,12 @@ add_executable(firefly_test EXCLUDE_FROM_ALL
 	${PROJECT_SOURCE_DIR}/test_firefly_bins.cpp
 	${PROJECT_SOURCE_DIR}/test_firefly_presets.cpp
 	${PROJECT_SOURCE_DIR}/test_firefly_diff.cpp
+	${PROJECT_SOURCE_DIR}/test_firefly_baseline_io.cpp
 
 	${PROJECT_SOURCE_DIR}/../../application/external/firefly/logic/firefly_bins.cpp
 	${PROJECT_SOURCE_DIR}/../../application/external/firefly/logic/firefly_presets.cpp
 	${PROJECT_SOURCE_DIR}/../../application/external/firefly/logic/firefly_diff.cpp
+	${PROJECT_SOURCE_DIR}/../../application/external/firefly/logic/firefly_baseline_io.cpp
 )
 
 target_include_directories(firefly_test PRIVATE
