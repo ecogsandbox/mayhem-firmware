@@ -98,6 +98,9 @@ add_test(NAME application_test
 # logic sources are appended here per module in Phase 0 Tasks 0.2-0.5.
 add_executable(firefly_test EXCLUDE_FROM_ALL
 	${PROJECT_SOURCE_DIR}/firefly_test_main.cpp
+	${PROJECT_SOURCE_DIR}/test_firefly_bins.cpp
+
+	${PROJECT_SOURCE_DIR}/../../application/external/firefly/logic/firefly_bins.cpp
 )
 
 target_include_directories(firefly_test PRIVATE
