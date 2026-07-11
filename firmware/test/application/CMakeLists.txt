@@ -51,6 +51,7 @@ add_executable(application_test EXCLUDE_FROM_ALL
 	
 	# Dependencies
 	${PROJECT_SOURCE_DIR}/../../application/file.cpp
+	${PROJECT_SOURCE_DIR}/../../application/file_path.cpp
 	${PROJECT_SOURCE_DIR}/../../application/string_format.cpp
 	${PROJECT_SOURCE_DIR}/../../application/tone_key.cpp
 	${PROJECT_SOURCE_DIR}/linker_stubs.cpp
@@ -88,4 +89,36 @@ target_compile_options(application_test PRIVATE
 
 add_test(NAME application_test
     COMMAND application_test
+)
+
+# --- Firefly host tests -------------------------------------------------------
+# Standalone doctest executable for Firefly's pure logic. The logic sources
+# (firmware/application/external/firefly/logic/*) are framework-free — stdlib
+# only — so this target needs no PortaPack/LPC includes or defines. Test and
+# logic sources are appended here per module in Phase 0 Tasks 0.2-0.5.
+add_executable(firefly_test EXCLUDE_FROM_ALL
+	${PROJECT_SOURCE_DIR}/firefly_test_main.cpp
+	${PROJECT_SOURCE_DIR}/test_firefly_bins.cpp
+	${PROJECT_SOURCE_DIR}/test_firefly_presets.cpp
+	${PROJECT_SOURCE_DIR}/test_firefly_diff.cpp
+	${PROJECT_SOURCE_DIR}/test_firefly_baseline_io.cpp
+
+	${PROJECT_SOURCE_DIR}/../../application/external/firefly/logic/firefly_bins.cpp
+	${PROJECT_SOURCE_DIR}/../../application/external/firefly/logic/firefly_presets.cpp
+	${PROJECT_SOURCE_DIR}/../../application/external/firefly/logic/firefly_diff.cpp
+	${PROJECT_SOURCE_DIR}/../../application/external/firefly/logic/firefly_baseline_io.cpp
+)
+
+target_include_directories(firefly_test PRIVATE
+	${DOCTESTINC}
+	${PROJECT_SOURCE_DIR}/../../application/external/firefly/logic
+)
+
+target_compile_options(firefly_test PRIVATE
+	-std=c++17
+	${CPPWARN}
+)
+
+add_test(NAME firefly_test
+    COMMAND firefly_test
 )
