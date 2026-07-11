@@ -232,6 +232,10 @@ set(EXTCPPSRC
 	external/level/main.cpp
 	external/level/ui_level.cpp
 
+	#firefly
+	external/firefly/main.cpp
+	external/firefly/ui_firefly.cpp
+
 	#gfxEQ 80 byte
 	external/gfxeq/main.cpp
 	external/gfxeq/ui_gfxeq.cpp	
@@ -398,6 +402,7 @@ set(EXTAPPLIST
 	debug_pmem
 	scanner
 	level
+	firefly
 	gfxeq
 	waterfall_designer
 	detector_rx

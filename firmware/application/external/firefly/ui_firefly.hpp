@@ -1,0 +1,59 @@
+/*
+ * Copyright (C) 2015 Jared Boone, ShareBrained Technology, Inc.
+ * Copyright (C) 2018 Furrtek
+ * Copyright (C) 2023 gullradriel, Nilorea Studio Inc.
+ *
+ * This file is part of PortaPack.
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation; either version 2, or (at your option)
+ * any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program; see the file COPYING.  If not, write to
+ * the Free Software Foundation, Inc., 51 Franklin Street,
+ * Boston, MA 02110-1301, USA.
+ */
+
+#ifndef _UI_FIREFLY
+#define _UI_FIREFLY
+
+#include "ui.hpp"
+#include "ui_navigation.hpp"
+#include "ui_widget.hpp"
+
+namespace ui::external_app::firefly {
+
+class FireflyView : public View {
+   public:
+    FireflyView(NavigationView& nav);
+
+    void focus() override;
+
+    std::string title() const override { return "Firefly"; };
+
+   private:
+    NavigationView& nav_;
+
+    Text text_title{
+        {UI_POS_X_CENTER(16), 4 * 16, UI_POS_WIDTH(16), 16},
+        "Firefly"};
+
+    Text text_placeholder{
+        {UI_POS_X_CENTER(24), 6 * 16, UI_POS_WIDTH(24), 16},
+        "TSCM sweep - placeholder"};
+
+    Button button_done{
+        {UI_POS_X_CENTER(12), UI_POS_Y_BOTTOM(3), UI_POS_WIDTH(12), 24},
+        "Done"};
+};
+
+}  // namespace ui::external_app::firefly
+
+#endif
