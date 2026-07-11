@@ -27,4 +27,4 @@ add_subdirectory(application)
 add_subdirectory(baseband)
 
 add_custom_target(build_tests)
-add_dependencies(build_tests application_test baseband_test)
+add_dependencies(build_tests application_test baseband_test firefly_test)

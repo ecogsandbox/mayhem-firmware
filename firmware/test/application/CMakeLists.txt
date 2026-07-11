@@ -90,3 +90,26 @@ target_compile_options(application_test PRIVATE
 add_test(NAME application_test
     COMMAND application_test
 )
+
+# --- Firefly host tests -------------------------------------------------------
+# Standalone doctest executable for Firefly's pure logic. The logic sources
+# (firmware/application/external/firefly/logic/*) are framework-free — stdlib
+# only — so this target needs no PortaPack/LPC includes or defines. Test and
+# logic sources are appended here per module in Phase 0 Tasks 0.2-0.5.
+add_executable(firefly_test EXCLUDE_FROM_ALL
+	${PROJECT_SOURCE_DIR}/firefly_test_main.cpp
+)
+
+target_include_directories(firefly_test PRIVATE
+	${DOCTESTINC}
+	${PROJECT_SOURCE_DIR}/../../application/external/firefly/logic
+)
+
+target_compile_options(firefly_test PRIVATE
+	-std=c++17
+	${CPPWARN}
+)
+
+add_test(NAME firefly_test
+    COMMAND firefly_test
+)
