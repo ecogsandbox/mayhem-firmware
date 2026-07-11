@@ -47,4 +47,23 @@ TEST_CASE("parse_ranges skips blank/whitespace-only lines among valid entries") 
     CHECK(ranges[1].label == "B");
 }
 
+TEST_CASE("parse_ranges skips malformed lines without throwing") {
+    std::vector<FreqRange> ranges;
+    CHECK_NOTHROW(ranges = parse_ranges(
+                      "abc,200,Label\n"
+                      "100,200,Good\n"
+                      "100,99999999999999999999,Overflow\n"));
+    CHECK(ranges.size() == 1);
+    CHECK(ranges[0].start == 100ULL);
+    CHECK(ranges[0].stop == 200ULL);
+    CHECK(ranges[0].label == "Good");
+}
+
+TEST_CASE("parse_ranges strips trailing CR from CRLF-terminated lines") {
+    auto ranges = parse_ranges("100,200,Label\r\n");
+    CHECK(ranges.size() == 1);
+    CHECK(ranges[0].label == "Label");
+    CHECK(ranges[0].label.find('\r') == std::string::npos);
+}
+
 TEST_SUITE_END();
