@@ -53,6 +53,13 @@ class FireflyView : public View {
         {UI_POS_X_CENTER(12), 9 * 16, UI_POS_WIDTH(12), 24},
         "Sweep"};
 
+    // Manual entry point: opens a frequency keypad, then pushes
+    // FireflyLocateView on the chosen target. Sweep->suspect->Locate wiring
+    // (auto-selecting a suspect row to locate) is a separate follow-up task.
+    Button button_locate{
+        {UI_POS_X_CENTER(12), 9 * 16 + 32, UI_POS_WIDTH(12), 24},
+        "Locate"};
+
     Button button_done{
         {UI_POS_X_CENTER(12), UI_POS_Y_BOTTOM(3), UI_POS_WIDTH(12), 24},
         "Done"};
