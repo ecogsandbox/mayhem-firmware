@@ -237,6 +237,7 @@ set(EXTCPPSRC
 	external/firefly/ui_firefly.cpp
 	external/firefly/ui_firefly_sweep.cpp
 	external/firefly/ui_firefly_locate.cpp
+	external/firefly/ui_firefly_identify.cpp
 	external/firefly/logic/firefly_bins.cpp
 	external/firefly/logic/firefly_presets.cpp
 	external/firefly/logic/firefly_sweep.cpp

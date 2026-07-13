@@ -60,6 +60,13 @@ class FireflyView : public View {
         {UI_POS_X_CENTER(12), 9 * 16 + 32, UI_POS_WIDTH(12), 24},
         "Locate"};
 
+    // Manual entry point: opens FireflyIdentifyView directly on the current target
+    // frequency so an operator can demod AM/NFM/WFM audio to the speaker and
+    // confirm a suspect by ear.
+    Button button_identify{
+        {UI_POS_X_CENTER(12), 9 * 16 + 64, UI_POS_WIDTH(12), 24},
+        "Identify"};
+
     Button button_done{
         {UI_POS_X_CENTER(12), UI_POS_Y_BOTTOM(3), UI_POS_WIDTH(12), 24},
         "Done"};
