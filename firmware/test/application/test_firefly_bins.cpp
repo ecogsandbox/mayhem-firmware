@@ -33,4 +33,9 @@ TEST_CASE("freq_to_bin/bin_to_freq_center/count behave as specified") {
     CHECK(bins.freq_to_bin(9'000'000'000ULL) == FireflyBins::kInvalidBin); // above range
 }
 
+TEST_CASE("freq_to_bin guards against a zero bin size (no div-by-zero)") {
+    FireflyBins bins(70'000'000ULL, 0ULL, 10);
+    CHECK(bins.freq_to_bin(100'000'000ULL) == FireflyBins::kInvalidBin);
+}
+
 TEST_SUITE_END();
