@@ -99,7 +99,7 @@ class FireflyLocateView : public View {
      * a computed bearing. */
     Text text_disclaimer{
         {UI_POS_X(0), UI_POS_Y(1), UI_POS_WIDTH(30), UI_POS_DEFAULT_HEIGHT},
-        "RSSI proximity-operator-aimed."};
+        "RSSI proximity, operator-aimed"};
 
     Text text_disclaimer2{
         {UI_POS_X(0), UI_POS_Y(2), UI_POS_WIDTH(30), UI_POS_DEFAULT_HEIGHT},
