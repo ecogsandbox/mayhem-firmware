@@ -25,6 +25,7 @@
 #include "ui_firefly_fpv_scan.hpp"
 #include "ui_firefly_identify.hpp"
 #include "ui_firefly_locate.hpp"
+#include "ui_firefly_log_sd.hpp"
 #include "ui_firefly_sweep.hpp"
 #include "portapack.hpp"
 #include "receiver_model.hpp"
@@ -39,7 +40,11 @@ FireflyView::FireflyView(NavigationView& nav)
                   &button_locate,
                   &button_identify,
                   &button_fpv_scan,
+                  &button_guided,
+                  &text_log_path,
                   &button_done});
+
+    text_log_path.set("Log: " + log_file_path().string());
 
     button_sweep.on_select = [&nav](Button&) { nav.push<FireflySweepView>(); };
 
@@ -65,6 +70,14 @@ FireflyView::FireflyView(NavigationView& nav)
     // no frequency argument (and no keypad-chain double-pop hazard) here.
     button_fpv_scan.on_select = [&nav](Button&) {
         nav.push<FireflyFpvScanView>();
+    };
+
+    // Guided-flow entry point: opens the Sweep view directly (same
+    // direct-push pattern as the manual buttons above -- no keypad-chain
+    // double-pop hazard). From there the operator selects a suspect and
+    // drives Locate/Identify/Log via FireflySuspectActionView.
+    button_guided.on_select = [&nav](Button&) {
+        nav.push<FireflySweepView>();
     };
 
     button_done.on_select = [&nav](Button&) { nav.pop(); };

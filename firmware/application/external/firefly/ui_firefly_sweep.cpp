@@ -22,6 +22,7 @@
 #include "ui_firefly_sweep.hpp"
 
 #include "file.hpp" /* File::read_file, for the optional SD presets overlay */
+#include "rtc_time.hpp" /* rtc_time::now/rtcToUnixUTC, for save_baseline()'s unix_time */
 #include "string_format.hpp"
 
 #include <algorithm>
@@ -92,7 +93,8 @@ void FireflySweepView::save_baseline() {
         text_diff_note.set("sweep 1 pass before save");
         return;
     }
-    Baseline b{bins_start_hz_, kBinSizeHz, bins_max_, 0};
+    const auto unix_time = static_cast<uint32_t>(rtc_time::rtcToUnixUTC(rtc_time::now()));
+    Baseline b{bins_start_hz_, kBinSizeHz, bins_max_, unix_time};
     text_diff_note.set(write_baseline_sd(baseline_path(), b) ? "baseline saved" : "baseline SAVE FAILED");
 }
 
@@ -260,6 +262,9 @@ FireflySweepView::FireflySweepView(NavigationView& nav)
                   &text_threshold_label,
                   &field_threshold,
                   &text_header,
+                  &text_sel_label,
+                  &field_suspect_sel,
+                  &button_act,
                   &field_diff,
                   &button_save_baseline,
                   &text_delta_label,
@@ -284,6 +289,22 @@ FireflySweepView::FireflySweepView(NavigationView& nav)
 
     button_save_baseline.on_select = [this](Button&) {
         save_baseline();
+    };
+
+    field_suspect_sel.set_value(0, false);
+
+    // Guided flow: push FireflySuspectActionView directly on the selected
+    // suspect (freq/power/band) -- no FrequencyKeypadView on_changed chain
+    // here, matching the rest of Firefly's nav pattern (see ui_firefly.cpp).
+    button_act.on_select = [this](Button&) {
+        const auto sel = static_cast<std::size_t>(field_suspect_sel.value());
+        if (sel < suspects_.size()) {
+            const auto& s = suspects_[sel];
+            nav_.push<FireflySuspectActionView>(
+                static_cast<rf::Frequency>(s.center_hz),
+                static_cast<int>(s.power_dbm),
+                std::string{band_role_label(s.band)});
+        }
     };
 
     field_delta_db.set_value(diff_cfg_.delta_db, false);

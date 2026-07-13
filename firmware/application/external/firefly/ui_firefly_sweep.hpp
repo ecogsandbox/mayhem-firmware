@@ -46,6 +46,7 @@
 #include "logic/firefly_baseline_io.hpp"      /* Baseline, serialize, parse, baseline_matches_grid */
 #include "logic/firefly_diff.hpp"             /* DiffConfig, flag */
 #include "ui_firefly_baseline_sd.hpp"         /* write_baseline_sd, read_baseline_sd (SD glue) */
+#include "ui_firefly_suspect_action.hpp"      /* FireflySuspectActionView -- guided flow, suspect->action */
 
 #include <array>
 #include <cstddef>
@@ -94,7 +95,10 @@ class FireflySweepView : public View {
     static constexpr uint32_t kBasebandBandwidth = 20'000'000;
     static constexpr rf::Frequency kStepHz = 19'062'500;
 
-    static constexpr std::size_t kSuspectRows = 8;
+    /* Dropped from 8 to 6 visible rows in Phase 5 to reclaim two rows (11,12)
+     * for the suspect-selection controls (field_suspect_sel_ / button_act_)
+     * without a full layout overhaul -- the view must still fit in 320px. */
+    static constexpr std::size_t kSuspectRows = 6;
 
     /* Upper bound on sweep bins, clamping a pathological SD preset range.
      * 6000 comfortably covers the widest real range (70 MHz-6 GHz = 5930 bins). */
@@ -196,9 +200,26 @@ class FireflySweepView : public View {
         {{UI_POS_X(0), UI_POS_Y(8), UI_POS_WIDTH(30), 16}, ""},
         {{UI_POS_X(0), UI_POS_Y(9), UI_POS_WIDTH(30), 16}, ""},
         {{UI_POS_X(0), UI_POS_Y(10), UI_POS_WIDTH(30), 16}, ""},
-        {{UI_POS_X(0), UI_POS_Y(11), UI_POS_WIDTH(30), 16}, ""},
-        {{UI_POS_X(0), UI_POS_Y(12), UI_POS_WIDTH(30), 16}, ""},
     }};
+
+    /* Guided-flow suspect selection: pick an index into suspects_ (0..
+     * kSuspectRows-1, matching the visible rows above) and push
+     * FireflySuspectActionView on it. Compact single row, reclaimed from
+     * dropping kSuspectRows 8->6 above. */
+    Text text_sel_label{
+        {UI_POS_X(0), UI_POS_Y(11), UI_POS_WIDTH(5), 16},
+        "SEL:"};
+
+    NumberField field_suspect_sel{
+        {UI_POS_X(5), UI_POS_Y(11)},
+        2,
+        {0, static_cast<int32_t>(kSuspectRows) - 1},
+        1,
+        ' '};
+
+    Button button_act{
+        {UI_POS_X(9), UI_POS_Y(11), UI_POS_WIDTH(10), 16},
+        "Act >"};
 
     Checkbox field_diff{
         {UI_POS_X(0), UI_POS_Y(13)},
