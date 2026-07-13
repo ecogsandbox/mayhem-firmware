@@ -216,9 +216,12 @@ set(EXTCPPSRC
 	external/dinogame/main.cpp
 	external/dinogame/ui_dinogame.cpp
 
-	#doom 224
-	external/doom/main.cpp
-	external/doom/ui_doom.cpp
+	#doom 224 -- disabled to reclaim ~1MB-flash budget for the Firefly TSCM app
+	#(stock v2.4.0 is at the exact 1MB HackRF flash limit; Firefly's firmware
+	#pull tips it over by a few dozen bytes). A DOOM easter-egg is expendable
+	#in a counter-surveillance build. Re-enable if flash budget allows.
+	#external/doom/main.cpp
+	#external/doom/ui_doom.cpp
 
 	#debug_pmem  944 byte
 	external/debug_pmem/main.cpp
@@ -249,6 +252,7 @@ set(EXTCPPSRC
 	external/firefly/logic/firefly_log.cpp
 	external/firefly/ui_firefly_baseline_sd.cpp
 	external/firefly/ui_firefly_log_sd.cpp
+	external/firefly/ui_firefly_suspect_action.cpp
 
 	#gfxEQ 80 byte
 	external/gfxeq/main.cpp
@@ -412,7 +416,7 @@ set(EXTAPPLIST
 	stopwatch
 	breakout
 	dinogame
-	doom
+	#doom -- disabled to reclaim flash budget for Firefly (see EXTCPPSRC note)
 	debug_pmem
 	scanner
 	level

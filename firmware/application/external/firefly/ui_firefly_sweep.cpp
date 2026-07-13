@@ -262,6 +262,9 @@ FireflySweepView::FireflySweepView(NavigationView& nav)
                   &text_threshold_label,
                   &field_threshold,
                   &text_header,
+                  &text_sel_label,
+                  &field_suspect_sel,
+                  &button_act,
                   &field_diff,
                   &button_save_baseline,
                   &text_delta_label,
@@ -286,6 +289,22 @@ FireflySweepView::FireflySweepView(NavigationView& nav)
 
     button_save_baseline.on_select = [this](Button&) {
         save_baseline();
+    };
+
+    field_suspect_sel.set_value(0, false);
+
+    // Guided flow: push FireflySuspectActionView directly on the selected
+    // suspect (freq/power/band) -- no FrequencyKeypadView on_changed chain
+    // here, matching the rest of Firefly's nav pattern (see ui_firefly.cpp).
+    button_act.on_select = [this](Button&) {
+        const auto sel = static_cast<std::size_t>(field_suspect_sel.value());
+        if (sel < suspects_.size()) {
+            const auto& s = suspects_[sel];
+            nav_.push<FireflySuspectActionView>(
+                static_cast<rf::Frequency>(s.center_hz),
+                static_cast<int>(s.power_dbm),
+                std::string{band_role_label(s.band)});
+        }
     };
 
     field_delta_db.set_value(diff_cfg_.delta_db, false);
