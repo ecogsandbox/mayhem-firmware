@@ -88,6 +88,10 @@ class FireflySweepView : public View {
 
     static constexpr std::size_t kSuspectRows = 8;
 
+    /* Upper bound on sweep bins, clamping a pathological SD preset range.
+     * 6000 comfortably covers the widest real range (70 MHz-6 GHz = 5930 bins). */
+    static constexpr std::size_t kMaxSweepBins = 6000;
+
     NavigationView& nav_;
 
     /* Sets SpectrumAnalysis mode on construction (via ReceiverModel::initialize()).

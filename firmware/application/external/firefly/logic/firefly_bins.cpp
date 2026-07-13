@@ -26,7 +26,7 @@ FireflyBins::FireflyBins(uint64_t start_hz, uint64_t bin_size_hz, size_t count)
 }
 
 size_t FireflyBins::freq_to_bin(uint64_t freq_hz) const {
-    if (freq_hz < start_hz_)
+    if (bin_size_hz_ == 0 || freq_hz < start_hz_)
         return kInvalidBin;
 
     size_t bin = static_cast<size_t>((freq_hz - start_hz_) / bin_size_hz_);

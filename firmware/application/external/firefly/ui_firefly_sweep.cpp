@@ -114,9 +114,14 @@ void FireflySweepView::apply_preset(std::size_t index) {
 
     const uint64_t start = preset.start;
     const uint64_t stop = preset.stop;
-    const std::size_t count = static_cast<std::size_t>((stop - start) / kBinSizeHz);
+    std::size_t count = static_cast<std::size_t>((stop - start) / kBinSizeHz);
     if (count == 0)
         return;
+    // Clamp: guards against a pathological hand-edited SD preset (e.g. stop far
+    // above the HackRF's 6 GHz ceiling) allocating tens of KB -> bad_alloc/crash.
+    // kMaxSweepBins covers the widest legitimate range (70 MHz-6 GHz = 5930 bins).
+    if (count > kMaxSweepBins)
+        count = kMaxSweepBins;
 
     bins_ = FireflyBins{start, kBinSizeHz, count};
     bins_max_.assign(count, INT8_MIN);
@@ -209,14 +214,17 @@ FireflySweepView::FireflySweepView(NavigationView& nav)
     };
 
     // Assign on_change only after set_options() above (whose forced initial
-    // select of index 0 would otherwise apply the wrong preset). Then select
-    // the real default, which rebuilds bins_/bins_max_/sweep bounds for
-    // "2.4G WiFi/BT" via apply_preset() -- the operator can switch to
-    // "Sub-GHz ISM" from here to hunt 433 MHz.
+    // select of index 0 would otherwise apply the wrong preset).
     field_preset.on_change = [this](size_t, int32_t value) {
         this->apply_preset(static_cast<std::size_t>(value));
     };
+    // Show the default in the field WITHOUT relying on on_change to fire, then
+    // apply it explicitly. This must not depend on kDefaultPresetIndex != 0:
+    // apply_preset() is what first sizes bins_max_ and sets f_center_, so a
+    // default of index 0 must still initialize that state (else the first
+    // fold_slice writes out of bounds and the radio tunes to 0 Hz).
     field_preset.set_selected_index(::firefly::kDefaultPresetIndex, false);
+    apply_preset(::firefly::kDefaultPresetIndex);
 
     button_done.on_select = [this](Button&) {
         nav_.pop();
