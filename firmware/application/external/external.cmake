@@ -246,7 +246,9 @@ set(EXTCPPSRC
 	external/firefly/logic/firefly_fpv.cpp
 	external/firefly/logic/firefly_diff.cpp
 	external/firefly/logic/firefly_baseline_io.cpp
+	external/firefly/logic/firefly_log.cpp
 	external/firefly/ui_firefly_baseline_sd.cpp
+	external/firefly/ui_firefly_log_sd.cpp
 
 	#gfxEQ 80 byte
 	external/gfxeq/main.cpp

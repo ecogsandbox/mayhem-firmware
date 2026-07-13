@@ -22,6 +22,7 @@
 #include "ui_firefly_sweep.hpp"
 
 #include "file.hpp" /* File::read_file, for the optional SD presets overlay */
+#include "rtc_time.hpp" /* rtc_time::now/rtcToUnixUTC, for save_baseline()'s unix_time */
 #include "string_format.hpp"
 
 #include <algorithm>
@@ -92,7 +93,8 @@ void FireflySweepView::save_baseline() {
         text_diff_note.set("sweep 1 pass before save");
         return;
     }
-    Baseline b{bins_start_hz_, kBinSizeHz, bins_max_, 0};
+    const auto unix_time = static_cast<uint32_t>(rtc_time::rtcToUnixUTC(rtc_time::now()));
+    Baseline b{bins_start_hz_, kBinSizeHz, bins_max_, unix_time};
     text_diff_note.set(write_baseline_sd(baseline_path(), b) ? "baseline saved" : "baseline SAVE FAILED");
 }
 
