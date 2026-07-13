@@ -121,6 +121,10 @@ void FireflySweepView::focus() {
 FireflySweepView::~FireflySweepView() {
     baseband::spectrum_streaming_stop();
     receiver_model.disable();
+    // Leave the radio at a normal sample rate. Like Looking Glass, this view
+    // runs the radio in 20 MHz wideband SpectrumAnalysis mode; without resetting
+    // the rate here the next RX app can hang. (GlassView does the same.)
+    receiver_model.set_sampling_rate(3072000);
     baseband::shutdown();
 }
 

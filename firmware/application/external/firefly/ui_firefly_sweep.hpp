@@ -82,7 +82,9 @@ class FireflySweepView : public View {
 
     NavigationView& nav_;
 
-    /* RAII: restores prior receiver mode/settings on destruction. */
+    /* Sets SpectrumAnalysis mode on construction (via ReceiverModel::initialize()).
+     * Note: RxRadioState has no destructor and restores nothing — teardown is the
+     * explicit stop/disable/shutdown in ~FireflySweepView(). */
     RxRadioState radio_state_{ReceiverModel::Mode::SpectrumAnalysis};
 
     /* NB: FireflyBins and BandRole live at global scope (see firefly_bins.hpp
