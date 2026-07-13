@@ -60,6 +60,20 @@ class FireflyView : public View {
         {UI_POS_X_CENTER(12), 9 * 16 + 32, UI_POS_WIDTH(12), 24},
         "Locate"};
 
+    // Manual entry point: opens FireflyIdentifyView directly on the current target
+    // frequency so an operator can demod AM/NFM/WFM audio to the speaker and
+    // confirm a suspect by ear.
+    Button button_identify{
+        {UI_POS_X_CENTER(12), 9 * 16 + 64, UI_POS_WIDTH(12), 24},
+        "Identify"};
+
+    // Manual FPV scan entry: opens FireflyFpvScanView directly, which sweeps
+    // the 40-entry 5.8 GHz analog-video channel table for carrier power on
+    // its own (it does not use the current target frequency).
+    Button button_fpv_scan{
+        {UI_POS_X_CENTER(12), 9 * 16 + 96, UI_POS_WIDTH(12), 24},
+        "5.8G FPV"};
+
     Button button_done{
         {UI_POS_X_CENTER(12), UI_POS_Y_BOTTOM(3), UI_POS_WIDTH(12), 24},
         "Done"};

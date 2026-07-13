@@ -22,6 +22,8 @@
  */
 
 #include "ui_firefly.hpp"
+#include "ui_firefly_fpv_scan.hpp"
+#include "ui_firefly_identify.hpp"
 #include "ui_firefly_locate.hpp"
 #include "ui_firefly_sweep.hpp"
 #include "portapack.hpp"
@@ -35,6 +37,8 @@ FireflyView::FireflyView(NavigationView& nav)
                   &text_placeholder,
                   &button_sweep,
                   &button_locate,
+                  &button_identify,
+                  &button_fpv_scan,
                   &button_done});
 
     button_sweep.on_select = [&nav](Button&) { nav.push<FireflySweepView>(); };
@@ -46,6 +50,21 @@ FireflyView::FireflyView(NavigationView& nav)
     // nav.pop(), which would immediately pop the just-pushed Locate view.)
     button_locate.on_select = [&nav](Button&) {
         nav.push<FireflyLocateView>(portapack::receiver_model.target_frequency());
+    };
+
+    // Manual Identify entry: open the AM/NFM/WFM audio-demod view directly on the
+    // current target frequency, for the same nav double-pop reason noted above --
+    // do NOT chain through a FrequencyKeypadView's on_changed here either.
+    button_identify.on_select = [&nav](Button&) {
+        nav.push<FireflyIdentifyView>(portapack::receiver_model.target_frequency());
+    };
+
+    // Manual FPV scan entry: opens the 5.8 GHz analog-video channel scan
+    // directly. Unlike Locate/Identify, this view sweeps its own fixed
+    // 40-channel table rather than the current target frequency, so there's
+    // no frequency argument (and no keypad-chain double-pop hazard) here.
+    button_fpv_scan.on_select = [&nav](Button&) {
+        nav.push<FireflyFpvScanView>();
     };
 
     button_done.on_select = [&nav](Button&) { nav.pop(); };
