@@ -24,6 +24,7 @@
 #include "file.hpp" /* File::read_file, for the optional SD presets overlay */
 #include "string_format.hpp"
 
+#include <algorithm>
 #include <cstdint>
 
 using namespace portapack;
@@ -74,7 +75,61 @@ void FireflySweepView::update_suspect_labels() {
     }
 }
 
+std::filesystem::path FireflySweepView::baseline_path() const {
+    // One file per grid, named by start frequency AND bin count (labels may
+    // contain unsafe filename chars). Including the count disambiguates two
+    // presets that share a start but differ in span.
+    return std::filesystem::path{kBaselineDir} /
+           (to_string_dec_uint(bins_start_hz_) + std::string{"_"} +
+            to_string_dec_uint(bins_max_.size()) + std::string{".FBL"});
+}
+
+void FireflySweepView::save_baseline() {
+    // Refuse to save before a full sweep pass: un-swept bins are still INT8_MIN,
+    // and diffing live signal against -128 would flag every bin as "new",
+    // defeating the baseline. One pass covers the whole grid (max-hold fold).
+    if (pass_count_ < 1) {
+        text_diff_note.set("sweep 1 pass before save");
+        return;
+    }
+    Baseline b{bins_start_hz_, kBinSizeHz, bins_max_, 0};
+    text_diff_note.set(write_baseline_sd(baseline_path(), b) ? "baseline saved" : "baseline SAVE FAILED");
+}
+
 void FireflySweepView::refresh_suspects() {
+    if (diff_enabled_) {
+        auto baseline = read_baseline_sd(baseline_path());
+        if (baseline && baseline_matches_grid(*baseline, bins_start_hz_, kBinSizeHz, bins_max_.size())) {
+            text_diff_note.set("");
+
+            auto flagged = flag(bins_max_, baseline->samples, diff_cfg_, bins_);
+            suspects_.clear();
+            suspects_.reserve(flagged.size());
+            for (auto bin : flagged) {
+                if (bin >= bins_max_.size())
+                    continue;  // defensive: flag() documents indices over the shorter vector
+                suspects_.push_back(::firefly::Suspect{
+                    bin,
+                    bins_.bin_to_freq_center(bin),
+                    bins_max_[bin],
+                    band_role(bins_.bin_to_freq_center(bin))});
+            }
+            std::sort(suspects_.begin(), suspects_.end(), [](const auto& a, const auto& b) {
+                return a.power_dbm > b.power_dbm;
+            });
+            if (suspects_.size() > kSuspectRows)
+                suspects_.resize(kSuspectRows);
+            update_suspect_labels();
+            return;
+        }
+        // No baseline for this grid yet (or it no longer matches, e.g. after
+        // switching presets) -- fall back to the absolute-threshold path
+        // below and let the operator know why nothing is flagged as "new".
+        text_diff_note.set("no baseline - showing all");
+    } else {
+        text_diff_note.set("");
+    }
+
     suspects_ = ::firefly::find_suspects(bins_max_, bins_, threshold_dbm_, {});
     if (suspects_.size() > kSuspectRows)
         suspects_.resize(kSuspectRows);
@@ -125,6 +180,7 @@ void FireflySweepView::apply_preset(std::size_t index) {
 
     bins_ = FireflyBins{start, kBinSizeHz, count};
     bins_max_.assign(count, INT8_MIN);
+    bins_start_hz_ = start;
 
     f_start_ = static_cast<rf::Frequency>(start);
     f_end_ = static_cast<rf::Frequency>(start + static_cast<uint64_t>(count) * kBinSizeHz);
@@ -204,6 +260,13 @@ FireflySweepView::FireflySweepView(NavigationView& nav)
                   &text_threshold_label,
                   &field_threshold,
                   &text_header,
+                  &field_diff,
+                  &button_save_baseline,
+                  &text_delta_label,
+                  &field_delta_db,
+                  &text_floor_label,
+                  &field_floor_dbm,
+                  &text_diff_note,
                   &button_done});
     for (auto& line : suspect_lines_)
         add_child(&line);
@@ -211,6 +274,26 @@ FireflySweepView::FireflySweepView(NavigationView& nav)
     field_threshold.set_value(threshold_dbm_, false);
     field_threshold.on_change = [this](int32_t v) {
         threshold_dbm_ = static_cast<int8_t>(v);
+    };
+
+    field_diff.set_value(diff_enabled_);
+    field_diff.on_select = [this](Checkbox&, bool v) {
+        diff_enabled_ = v;
+        refresh_suspects();  // reflect the new mode immediately, not just next pass
+    };
+
+    button_save_baseline.on_select = [this](Button&) {
+        save_baseline();
+    };
+
+    field_delta_db.set_value(diff_cfg_.delta_db, false);
+    field_delta_db.on_change = [this](int32_t v) {
+        diff_cfg_.delta_db = v;
+    };
+
+    field_floor_dbm.set_value(diff_cfg_.floor_dbm, false);
+    field_floor_dbm.on_change = [this](int32_t v) {
+        diff_cfg_.floor_dbm = v;
     };
 
     // Assign on_change only after set_options() above (whose forced initial

@@ -107,3 +107,7 @@ std::optional<Baseline> parse(const std::vector<uint8_t>& blob) {
 
     return b;
 }
+
+bool baseline_matches_grid(const Baseline& b, uint64_t start_hz, uint64_t bin_size_hz, std::size_t count) {
+    return b.start_hz == start_hz && b.bin_size_hz == bin_size_hz && b.samples.size() == count;
+}
