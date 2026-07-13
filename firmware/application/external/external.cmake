@@ -235,6 +235,10 @@ set(EXTCPPSRC
 	#firefly
 	external/firefly/main.cpp
 	external/firefly/ui_firefly.cpp
+	external/firefly/ui_firefly_sweep.cpp
+	external/firefly/logic/firefly_bins.cpp
+	external/firefly/logic/firefly_presets.cpp
+	external/firefly/logic/firefly_sweep.cpp
 
 	#gfxEQ 80 byte
 	external/gfxeq/main.cpp

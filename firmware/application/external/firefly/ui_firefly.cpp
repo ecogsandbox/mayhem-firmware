@@ -22,6 +22,7 @@
  */
 
 #include "ui_firefly.hpp"
+#include "ui_firefly_sweep.hpp"
 
 namespace ui::external_app::firefly {
 
@@ -29,7 +30,10 @@ FireflyView::FireflyView(NavigationView& nav)
     : nav_{nav} {
     add_children({&text_title,
                   &text_placeholder,
+                  &button_sweep,
                   &button_done});
+
+    button_sweep.on_select = [&nav](Button&) { nav.push<FireflySweepView>(); };
 
     button_done.on_select = [&nav](Button&) { nav.pop(); };
 }

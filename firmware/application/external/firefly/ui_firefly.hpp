@@ -49,6 +49,10 @@ class FireflyView : public View {
         {UI_POS_X_CENTER(24), 6 * 16, UI_POS_WIDTH(24), 16},
         "TSCM sweep - placeholder"};
 
+    Button button_sweep{
+        {UI_POS_X_CENTER(12), 9 * 16, UI_POS_WIDTH(12), 24},
+        "Sweep"};
+
     Button button_done{
         {UI_POS_X_CENTER(12), UI_POS_Y_BOTTOM(3), UI_POS_WIDTH(12), 24},
         "Done"};

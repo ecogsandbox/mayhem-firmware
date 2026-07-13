@@ -1,0 +1,175 @@
+/*
+ * Copyright (C) 2026 Firefly contributors
+ *
+ * This file is part of PortaPack.
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation; either version 2, or (at your option)
+ * any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program; see the file COPYING.  If not, write to
+ * the Free Software Foundation, Inc., 51 Franklin Street,
+ * Boston, MA 02110-1301, USA.
+ */
+
+#ifndef _UI_FIREFLY_SWEEP
+#define _UI_FIREFLY_SWEEP
+
+/* Device/UI glue: drives a stepped wideband sweep (mirrors GlassView's
+ * acquisition in apps/ui_looking_glass_app.cpp), folds each ChannelSpectrum
+ * slice into a global max-hold array via the pure firefly::fold_slice
+ * helper, and periodically refreshes a suspect list via
+ * firefly::find_suspects. Receive-only: no TX/jam/replay calls. */
+
+#include "ui.hpp"
+#include "ui_widget.hpp"
+#include "ui_navigation.hpp"
+#include "portapack.hpp"
+#include "baseband_api.hpp"
+#include "radio_state.hpp"
+#include "receiver_model.hpp"
+#include "event_m0.hpp"
+#include "message.hpp"
+#include "rf_path.hpp" /* rf::Frequency */
+
+#include "logic/firefly_bins.hpp"
+#include "logic/firefly_presets.hpp" /* BandRole */
+#include "logic/firefly_sweep.hpp"   /* fold_slice, find_suspects, SweepFoldConfig, Suspect */
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <vector>
+
+namespace ui::external_app::firefly {
+
+class FireflySweepView : public View {
+   public:
+    FireflySweepView(NavigationView& nav);
+    ~FireflySweepView();
+
+    FireflySweepView(const FireflySweepView&) = delete;
+    FireflySweepView& operator=(const FireflySweepView&) = delete;
+
+    void focus() override;
+    void on_show() override;
+    void on_hide() override;
+
+    std::string title() const override { return "Firefly Sweep"; };
+
+   private:
+    /* Phase-1 default grid: a fast 2.4 GHz-band (WiFi/BT ISM) sweep. Small
+     * grid keeps RAM tiny and one full sweep quick. */
+    static constexpr uint64_t kSweepStartHz = 2'400'000'000ULL;
+    static constexpr uint64_t kBinSizeHz = 1'000'000ULL;
+    static constexpr std::size_t kBinCount = 100;
+
+    /* Acquisition parameters, mirroring GlassView's
+     * LOOKING_GLASS_MAX_SAMPLERATE / LOOKING_GLASS_SLICE_WIDTH_MAX and its
+     * per-slice step (LOOKING_GLASS_SLICE_WIDTH_MAX * (256-6)/256, rounded). */
+    static constexpr uint32_t kSampleRate = 20'000'000;
+    static constexpr uint32_t kBasebandBandwidth = 20'000'000;
+    static constexpr rf::Frequency kStepHz = 19'062'500;
+
+    static constexpr std::size_t kSuspectRows = 8;
+
+    NavigationView& nav_;
+
+    /* RAII: restores prior receiver mode/settings on destruction. */
+    RxRadioState radio_state_{ReceiverModel::Mode::SpectrumAnalysis};
+
+    /* NB: FireflyBins and BandRole live at global scope (see firefly_bins.hpp
+     * / firefly_presets.hpp); only fold_slice/find_suspects/SweepFoldConfig/
+     * Suspect live in `namespace firefly` (firefly_sweep.hpp). Since this
+     * view itself lives in `namespace ui::external_app::firefly`, references
+     * to the pure-logic namespace below are fully qualified as `::firefly::`
+     * to avoid resolving to this enclosing namespace of the same name. */
+    FireflyBins bins_{kSweepStartHz, kBinSizeHz, kBinCount};
+    std::vector<int8_t> bins_max_;
+    int8_t threshold_dbm_{-80};
+    ::firefly::SweepFoldConfig fold_cfg_{8, 2};
+
+    rf::Frequency f_start_{static_cast<rf::Frequency>(kSweepStartHz)};
+    rf::Frequency f_end_{static_cast<rf::Frequency>(kSweepStartHz + kBinCount * kBinSizeHz)};
+    rf::Frequency f_center_ini_{0};
+    rf::Frequency f_center_{0};
+    uint32_t pass_count_{0};
+
+    std::vector<::firefly::Suspect> suspects_{};
+
+    ChannelSpectrumFIFO* fifo_{};
+
+    void retune();
+    void on_channel_spectrum(const ChannelSpectrum& spectrum);
+    void refresh_suspects();
+    void update_status();
+    void update_suspect_labels();
+    static const char* band_role_label(BandRole band);
+
+    Text text_title{
+        {UI_POS_X(0), UI_POS_Y(0), UI_POS_WIDTH(30), 16},
+        "Firefly Sweep (RX only)"};
+
+    Text text_status{
+        {UI_POS_X(0), UI_POS_Y(1), UI_POS_WIDTH(30), 16},
+        ""};
+
+    Text text_threshold_label{
+        {UI_POS_X(0), UI_POS_Y(2), UI_POS_WIDTH(9), 16},
+        "THRESH:"};
+
+    NumberField field_threshold{
+        {UI_POS_X(9), UI_POS_Y(2)},
+        4,
+        {-100, 0},
+        5,
+        ' '};
+
+    Text text_header{
+        {UI_POS_X(0), UI_POS_Y(3), UI_POS_WIDTH(30), 16},
+        "FREQ MHz    dBm  BAND"};
+
+    std::array<Text, kSuspectRows> suspect_lines_{{
+        {{UI_POS_X(0), UI_POS_Y(4), UI_POS_WIDTH(30), 16}, ""},
+        {{UI_POS_X(0), UI_POS_Y(5), UI_POS_WIDTH(30), 16}, ""},
+        {{UI_POS_X(0), UI_POS_Y(6), UI_POS_WIDTH(30), 16}, ""},
+        {{UI_POS_X(0), UI_POS_Y(7), UI_POS_WIDTH(30), 16}, ""},
+        {{UI_POS_X(0), UI_POS_Y(8), UI_POS_WIDTH(30), 16}, ""},
+        {{UI_POS_X(0), UI_POS_Y(9), UI_POS_WIDTH(30), 16}, ""},
+        {{UI_POS_X(0), UI_POS_Y(10), UI_POS_WIDTH(30), 16}, ""},
+        {{UI_POS_X(0), UI_POS_Y(11), UI_POS_WIDTH(30), 16}, ""},
+    }};
+
+    Button button_done{
+        {UI_POS_X_CENTER(12), UI_POS_Y_BOTTOM(3), UI_POS_WIDTH(12), 24},
+        "Done"};
+
+    MessageHandlerRegistration message_handler_spectrum_config{
+        Message::ID::ChannelSpectrumConfig,
+        [this](const Message* const p) {
+            const auto message = *reinterpret_cast<const ChannelSpectrumConfigMessage*>(p);
+            this->fifo_ = message.fifo;
+        }};
+
+    MessageHandlerRegistration message_handler_frame_sync{
+        Message::ID::DisplayFrameSync,
+        [this](const Message* const) {
+            if (this->fifo_) {
+                ChannelSpectrum channel_spectrum;
+                while (fifo_->out(channel_spectrum)) {
+                    this->on_channel_spectrum(channel_spectrum);
+                }
+            }
+        }};
+};
+
+}  // namespace ui::external_app::firefly
+
+#endif /* _UI_FIREFLY_SWEEP */
