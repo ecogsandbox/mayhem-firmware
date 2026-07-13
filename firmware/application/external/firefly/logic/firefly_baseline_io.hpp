@@ -24,6 +24,7 @@
 
 /* Framework-free pure logic: C++ stdlib only. No PortaPack/firmware headers. */
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <vector>
@@ -49,5 +50,10 @@ std::vector<uint8_t> serialize(const Baseline& b);
 /* Returns std::nullopt if the buffer is shorter than the header, the magic
  * is wrong, or the buffer length != header + count. */
 std::optional<Baseline> parse(const std::vector<uint8_t>& blob);
+
+/* True iff the baseline was captured on the given bin grid (same start_hz,
+ * bin_size_hz, and sample count). A diff against a live sweep is only
+ * meaningful when the grids match bin-for-bin. */
+bool baseline_matches_grid(const Baseline& b, uint64_t start_hz, uint64_t bin_size_hz, std::size_t count);
 
 #endif /* FIREFLY_BASELINE_IO_HPP */

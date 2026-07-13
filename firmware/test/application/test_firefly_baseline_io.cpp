@@ -47,4 +47,12 @@ TEST_CASE("parse rejects a blob truncated by 1 byte") {
     CHECK(parse(blob).has_value() == false);
 }
 
+TEST_CASE("baseline_matches_grid checks start/bin_size/count") {
+    Baseline b{70'000'000ULL, 1'000'000ULL, {-100, -99, -98}, 1720000000};
+    CHECK(baseline_matches_grid(b, 70'000'000ULL, 1'000'000ULL, 3) == true);
+    CHECK(baseline_matches_grid(b, 70'000'000ULL, 1'000'000ULL, 4) == false);  // count
+    CHECK(baseline_matches_grid(b, 71'000'000ULL, 1'000'000ULL, 3) == false);  // start
+    CHECK(baseline_matches_grid(b, 70'000'000ULL, 2'000'000ULL, 3) == false);  // bin size
+}
+
 TEST_SUITE_END();
