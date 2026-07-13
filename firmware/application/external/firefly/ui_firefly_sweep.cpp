@@ -76,15 +76,24 @@ void FireflySweepView::update_suspect_labels() {
 }
 
 std::filesystem::path FireflySweepView::baseline_path() const {
-    // One file per grid, named by its start frequency in Hz (labels may
-    // contain spaces/punctuation that aren't safe filenames).
+    // One file per grid, named by start frequency AND bin count (labels may
+    // contain unsafe filename chars). Including the count disambiguates two
+    // presets that share a start but differ in span.
     return std::filesystem::path{kBaselineDir} /
-           (to_string_dec_uint(bins_start_hz_) + std::string{".FBL"});
+           (to_string_dec_uint(bins_start_hz_) + std::string{"_"} +
+            to_string_dec_uint(bins_max_.size()) + std::string{".FBL"});
 }
 
 void FireflySweepView::save_baseline() {
+    // Refuse to save before a full sweep pass: un-swept bins are still INT8_MIN,
+    // and diffing live signal against -128 would flag every bin as "new",
+    // defeating the baseline. One pass covers the whole grid (max-hold fold).
+    if (pass_count_ < 1) {
+        text_diff_note.set("sweep 1 pass before save");
+        return;
+    }
     Baseline b{bins_start_hz_, kBinSizeHz, bins_max_, 0};
-    write_baseline_sd(baseline_path(), b);
+    text_diff_note.set(write_baseline_sd(baseline_path(), b) ? "baseline saved" : "baseline SAVE FAILED");
 }
 
 void FireflySweepView::refresh_suspects() {
