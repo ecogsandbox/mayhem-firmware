@@ -48,6 +48,11 @@ TEST_CASE("csv_escape quotes and doubles internal double-quotes") {
     CHECK(csv_escape("he said \"hi\"") == "\"he said \"\"hi\"\"\"");
 }
 
+TEST_CASE("csv_escape quotes fields containing CR or LF") {
+    CHECK(csv_escape("a\nb") == "\"a\nb\"");
+    CHECK(csv_escape("a\r\nb") == "\"a\r\nb\"");
+}
+
 TEST_CASE("format_csv_row escapes an operator_tag with a comma") {
     CHECK(format_csv_row("t", 100ULL, -10, "Unknown", "AM", "desk, left drawer") ==
           "t,100,-10,Unknown,AM,\"desk, left drawer\"");
