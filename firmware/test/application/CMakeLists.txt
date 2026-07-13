@@ -100,6 +100,7 @@ add_executable(firefly_test EXCLUDE_FROM_ALL
 	${PROJECT_SOURCE_DIR}/firefly_test_main.cpp
 	${PROJECT_SOURCE_DIR}/test_firefly_bins.cpp
 	${PROJECT_SOURCE_DIR}/test_firefly_presets.cpp
+	${PROJECT_SOURCE_DIR}/test_firefly_presets_defaults.cpp
 	${PROJECT_SOURCE_DIR}/test_firefly_diff.cpp
 	${PROJECT_SOURCE_DIR}/test_firefly_baseline_io.cpp
 	${PROJECT_SOURCE_DIR}/test_firefly_sweep.cpp

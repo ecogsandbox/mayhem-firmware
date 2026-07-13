@@ -21,6 +21,7 @@
 
 #include "ui_firefly_sweep.hpp"
 
+#include "file.hpp" /* File::read_file, for the optional SD presets overlay */
 #include "string_format.hpp"
 
 #include <cstdint>
@@ -80,6 +81,57 @@ void FireflySweepView::refresh_suspects() {
     update_suspect_labels();
 }
 
+void FireflySweepView::load_presets() {
+    presets_.clear();
+    presets_.reserve(::firefly::kBuiltinPresetCount);
+
+    for (std::size_t i = 0; i < ::firefly::kBuiltinPresetCount; ++i) {
+        const auto& p = ::firefly::kBuiltinPresets[i];
+        presets_.push_back(FreqRange{p.start_hz, p.stop_hz, p.label});
+    }
+
+    // Optional SD overlay: /FIREFLY/PRESETS.TXT, freqman-style `start,stop,label`
+    // lines. Absent or empty file just leaves the built-ins in place -- not an
+    // error. Reuses the already-tested firefly::parse_ranges(), which already
+    // skips malformed lines rather than throwing.
+    auto file_result = File::read_file(std::filesystem::path{kSdPresetsPath});
+    if (file_result) {
+        auto sd_ranges = parse_ranges(*file_result);
+        for (auto& range : sd_ranges) {
+            if (range.stop > range.start)  // guard against a degenerate hand-edited entry
+                presets_.push_back(std::move(range));
+        }
+    }
+}
+
+void FireflySweepView::apply_preset(std::size_t index) {
+    if (index >= presets_.size())
+        return;
+
+    const auto& preset = presets_[index];
+    if (preset.stop <= preset.start)
+        return;  // guard: never build a zero/negative-size sweep
+
+    const uint64_t start = preset.start;
+    const uint64_t stop = preset.stop;
+    const std::size_t count = static_cast<std::size_t>((stop - start) / kBinSizeHz);
+    if (count == 0)
+        return;
+
+    bins_ = FireflyBins{start, kBinSizeHz, count};
+    bins_max_.assign(count, INT8_MIN);
+
+    f_start_ = static_cast<rf::Frequency>(start);
+    f_end_ = static_cast<rf::Frequency>(start + static_cast<uint64_t>(count) * kBinSizeHz);
+    f_center_ini_ = f_start_ + static_cast<rf::Frequency>(kBasebandBandwidth) / 2;
+    f_center_ = f_center_ini_;
+    pass_count_ = 0;
+
+    suspects_.clear();
+    update_suspect_labels();
+    update_status();
+}
+
 void FireflySweepView::retune() {
     // Tune rx for the next slice directly (not through the model, which
     // persists to slower storage) -- mirrors GlassView::retune().
@@ -132,13 +184,18 @@ FireflySweepView::FireflySweepView(NavigationView& nav)
     : nav_(nav) {
     baseband::run_image(portapack::spi_flash::image_tag_wideband_spectrum);
 
-    bins_max_.assign(bins_.count(), INT8_MIN);
+    load_presets();
 
-    f_center_ini_ = f_start_ + static_cast<rf::Frequency>(kBasebandBandwidth) / 2;
-    f_center_ = f_center_ini_;
+    OptionsField::options_t preset_options;
+    preset_options.reserve(presets_.size());
+    for (std::size_t i = 0; i < presets_.size(); ++i)
+        preset_options.push_back({presets_[i].label, static_cast<OptionsField::value_t>(i)});
+    field_preset.set_options(std::move(preset_options));
 
     add_children({&text_title,
                   &text_status,
+                  &text_preset_label,
+                  &field_preset,
                   &text_threshold_label,
                   &field_threshold,
                   &text_header,
@@ -150,6 +207,16 @@ FireflySweepView::FireflySweepView(NavigationView& nav)
     field_threshold.on_change = [this](int32_t v) {
         threshold_dbm_ = static_cast<int8_t>(v);
     };
+
+    // Assign on_change only after set_options() above (whose forced initial
+    // select of index 0 would otherwise apply the wrong preset). Then select
+    // the real default, which rebuilds bins_/bins_max_/sweep bounds for
+    // "2.4G WiFi/BT" via apply_preset() -- the operator can switch to
+    // "Sub-GHz ISM" from here to hunt 433 MHz.
+    field_preset.on_change = [this](size_t, int32_t value) {
+        this->apply_preset(static_cast<std::size_t>(value));
+    };
+    field_preset.set_selected_index(::firefly::kDefaultPresetIndex, false);
 
     button_done.on_select = [this](Button&) {
         nav_.pop();

@@ -40,8 +40,9 @@
 #include "rf_path.hpp" /* rf::Frequency */
 
 #include "logic/firefly_bins.hpp"
-#include "logic/firefly_presets.hpp" /* BandRole */
-#include "logic/firefly_sweep.hpp"   /* fold_slice, find_suspects, SweepFoldConfig, Suspect */
+#include "logic/firefly_presets.hpp"          /* BandRole, FreqRange, parse_ranges */
+#include "logic/firefly_presets_defaults.hpp" /* BuiltinPreset, kBuiltinPresets, kDefaultPresetIndex */
+#include "logic/firefly_sweep.hpp"            /* fold_slice, find_suspects, SweepFoldConfig, Suspect */
 
 #include <array>
 #include <cstddef>
@@ -65,11 +66,18 @@ class FireflySweepView : public View {
     std::string title() const override { return "Firefly Sweep"; };
 
    private:
-    /* Phase-1 default grid: a fast 2.4 GHz-band (WiFi/BT ISM) sweep. Small
-     * grid keeps RAM tiny and one full sweep quick. */
-    static constexpr uint64_t kSweepStartHz = 2'400'000'000ULL;
+    /* Phase-1 default grid: the "2.4G WiFi/BT" built-in preset -- a fast,
+     * small-grid sweep. The operator can switch to any other preset
+     * (built-in or SD-loaded) via field_preset_; see apply_preset(). */
     static constexpr uint64_t kBinSizeHz = 1'000'000ULL;
-    static constexpr std::size_t kBinCount = 100;
+    static constexpr uint64_t kDefaultStartHz = ::firefly::kBuiltinPresets[::firefly::kDefaultPresetIndex].start_hz;
+    static constexpr uint64_t kDefaultStopHz = ::firefly::kBuiltinPresets[::firefly::kDefaultPresetIndex].stop_hz;
+    static constexpr std::size_t kBinCount = static_cast<std::size_t>((kDefaultStopHz - kDefaultStartHz) / kBinSizeHz);
+
+    /* SD-card overlay file: freqman-style `start,stop,label` lines, parsed
+     * via the host-tested firefly::parse_ranges(). Optional -- absent or
+     * empty file just leaves the built-ins as the only presets. */
+    static constexpr const char16_t* kSdPresetsPath = u"/FIREFLY/PRESETS.TXT";
 
     /* Acquisition parameters, mirroring GlassView's
      * LOOKING_GLASS_MAX_SAMPLERATE / LOOKING_GLASS_SLICE_WIDTH_MAX and its
@@ -93,18 +101,23 @@ class FireflySweepView : public View {
      * view itself lives in `namespace ui::external_app::firefly`, references
      * to the pure-logic namespace below are fully qualified as `::firefly::`
      * to avoid resolving to this enclosing namespace of the same name. */
-    FireflyBins bins_{kSweepStartHz, kBinSizeHz, kBinCount};
+    FireflyBins bins_{kDefaultStartHz, kBinSizeHz, kBinCount};
     std::vector<int8_t> bins_max_;
     int8_t threshold_dbm_{-80};
     ::firefly::SweepFoldConfig fold_cfg_{8, 2};
 
-    rf::Frequency f_start_{static_cast<rf::Frequency>(kSweepStartHz)};
-    rf::Frequency f_end_{static_cast<rf::Frequency>(kSweepStartHz + kBinCount * kBinSizeHz)};
+    rf::Frequency f_start_{static_cast<rf::Frequency>(kDefaultStartHz)};
+    rf::Frequency f_end_{static_cast<rf::Frequency>(kDefaultStartHz + kBinCount * kBinSizeHz)};
     rf::Frequency f_center_ini_{0};
     rf::Frequency f_center_{0};
     uint32_t pass_count_{0};
 
     std::vector<::firefly::Suspect> suspects_{};
+
+    /* Selectable sweep ranges: built-in table (always present) plus an
+     * optional overlay parsed from an SD preset file. Index-addressed by
+     * field_preset_'s option values; see load_presets()/apply_preset(). */
+    std::vector<FreqRange> presets_{};
 
     ChannelSpectrumFIFO* fifo_{};
 
@@ -113,6 +126,8 @@ class FireflySweepView : public View {
     void refresh_suspects();
     void update_status();
     void update_suspect_labels();
+    void load_presets();
+    void apply_preset(std::size_t index);
     static const char* band_role_label(BandRole band);
 
     Text text_title{
@@ -123,23 +138,31 @@ class FireflySweepView : public View {
         {UI_POS_X(0), UI_POS_Y(1), UI_POS_WIDTH(30), 16},
         ""};
 
-    Text text_threshold_label{
+    Text text_preset_label{
         {UI_POS_X(0), UI_POS_Y(2), UI_POS_WIDTH(9), 16},
+        "RANGE:"};
+
+    OptionsField field_preset{
+        {UI_POS_X(9), UI_POS_Y(2)},
+        20,
+        {}};
+
+    Text text_threshold_label{
+        {UI_POS_X(0), UI_POS_Y(3), UI_POS_WIDTH(9), 16},
         "THRESH:"};
 
     NumberField field_threshold{
-        {UI_POS_X(9), UI_POS_Y(2)},
+        {UI_POS_X(9), UI_POS_Y(3)},
         4,
         {-100, 0},
         5,
         ' '};
 
     Text text_header{
-        {UI_POS_X(0), UI_POS_Y(3), UI_POS_WIDTH(30), 16},
+        {UI_POS_X(0), UI_POS_Y(4), UI_POS_WIDTH(30), 16},
         "FREQ MHz    dBm  BAND"};
 
     std::array<Text, kSuspectRows> suspect_lines_{{
-        {{UI_POS_X(0), UI_POS_Y(4), UI_POS_WIDTH(30), 16}, ""},
         {{UI_POS_X(0), UI_POS_Y(5), UI_POS_WIDTH(30), 16}, ""},
         {{UI_POS_X(0), UI_POS_Y(6), UI_POS_WIDTH(30), 16}, ""},
         {{UI_POS_X(0), UI_POS_Y(7), UI_POS_WIDTH(30), 16}, ""},
@@ -147,6 +170,7 @@ class FireflySweepView : public View {
         {{UI_POS_X(0), UI_POS_Y(9), UI_POS_WIDTH(30), 16}, ""},
         {{UI_POS_X(0), UI_POS_Y(10), UI_POS_WIDTH(30), 16}, ""},
         {{UI_POS_X(0), UI_POS_Y(11), UI_POS_WIDTH(30), 16}, ""},
+        {{UI_POS_X(0), UI_POS_Y(12), UI_POS_WIDTH(30), 16}, ""},
     }};
 
     Button button_done{
