@@ -105,6 +105,7 @@ add_executable(firefly_test EXCLUDE_FROM_ALL
 	${PROJECT_SOURCE_DIR}/test_firefly_baseline_io.cpp
 	${PROJECT_SOURCE_DIR}/test_firefly_sweep.cpp
 	${PROJECT_SOURCE_DIR}/test_firefly_locate.cpp
+	${PROJECT_SOURCE_DIR}/test_firefly_fpv.cpp
 
 	${PROJECT_SOURCE_DIR}/../../application/external/firefly/logic/firefly_bins.cpp
 	${PROJECT_SOURCE_DIR}/../../application/external/firefly/logic/firefly_presets.cpp
@@ -112,6 +113,7 @@ add_executable(firefly_test EXCLUDE_FROM_ALL
 	${PROJECT_SOURCE_DIR}/../../application/external/firefly/logic/firefly_baseline_io.cpp
 	${PROJECT_SOURCE_DIR}/../../application/external/firefly/logic/firefly_sweep.cpp
 	${PROJECT_SOURCE_DIR}/../../application/external/firefly/logic/firefly_locate.cpp
+	${PROJECT_SOURCE_DIR}/../../application/external/firefly/logic/firefly_fpv.cpp
 )
 
 target_include_directories(firefly_test PRIVATE
