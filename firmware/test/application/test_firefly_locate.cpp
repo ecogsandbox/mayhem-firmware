@@ -67,6 +67,7 @@ TEST_CASE("power_to_tone_hz guards against db_hi == db_lo divide by zero") {
 TEST_CASE("SignalSmoother has_value is false before first push, true after") {
     SignalSmoother s;
     CHECK(s.has_value() == false);
+    CHECK(s.value() == 0);  // value() is 0 before the first push
     s.push(-70);
     CHECK(s.has_value() == true);
 }
@@ -89,6 +90,33 @@ TEST_CASE("SignalSmoother converges toward a constant input") {
         s.push(100);
     }
     CHECK(s.value() == 100);
+}
+
+TEST_CASE("SignalSmoother converges downward without overshoot") {
+    SignalSmoother s(1, 4);
+    s.push(100);  // seed high
+    for (int i = 0; i < 300; ++i) {
+        s.push(-50);
+        CHECK(s.value() >= -50);  // never steps past the target (no overshoot)
+    }
+    CHECK(s.value() == -50);  // lands exactly on the target
+}
+
+TEST_CASE("SignalSmoother sanitizes a bad smoothing fraction (no overshoot/div-by-zero)") {
+    // num >= den and den == 0 are misuse; ctor must clamp to 0 < num < den so
+    // the unforced step never overshoots and never divides by zero.
+    SignalSmoother bad(9, 1);  // would overshoot if unclamped
+    bad.push(0);
+    for (int i = 0; i < 300; ++i) {
+        bad.push(80);
+        CHECK(bad.value() <= 80);  // monotonic approach, never past target
+    }
+    CHECK(bad.value() == 80);
+
+    SignalSmoother zero(1, 0);  // would divide by zero if unclamped
+    zero.push(0);
+    zero.push(40);  // must not crash
+    CHECK(zero.value() > 0);
 }
 
 TEST_CASE("SignalSmoother peak tracks max raw sample regardless of smoothing") {

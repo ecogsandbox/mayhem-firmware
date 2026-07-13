@@ -37,6 +37,16 @@ int32_t power_to_tone_hz(int32_t db, const ToneMap& m) {
 }
 
 SignalSmoother::SignalSmoother(int32_t num, int32_t den) : num_(num), den_(den) {
+    // Sanitize the smoothing fraction to 0 < num_ < den_. This prevents a
+    // div-by-zero (den_ == 0) and guarantees the unforced step
+    // (delta * num_ / den_) never overshoots the target regardless of caller
+    // input, so convergence is monotonic for both rising and falling streams.
+    if (den_ < 2)
+        den_ = 4;
+    if (num_ < 1)
+        num_ = 1;
+    if (num_ >= den_)
+        num_ = den_ - 1;
 }
 
 void SignalSmoother::push(int32_t db) {
