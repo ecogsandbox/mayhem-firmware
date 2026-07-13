@@ -43,6 +43,9 @@
 #include "logic/firefly_presets.hpp"          /* BandRole, FreqRange, parse_ranges */
 #include "logic/firefly_presets_defaults.hpp" /* BuiltinPreset, kBuiltinPresets, kDefaultPresetIndex */
 #include "logic/firefly_sweep.hpp"            /* fold_slice, find_suspects, SweepFoldConfig, Suspect */
+#include "logic/firefly_baseline_io.hpp"      /* Baseline, serialize, parse, baseline_matches_grid */
+#include "logic/firefly_diff.hpp"             /* DiffConfig, flag */
+#include "ui_firefly_baseline_sd.hpp"         /* write_baseline_sd, read_baseline_sd (SD glue) */
 
 #include <array>
 #include <cstddef>
@@ -79,6 +82,11 @@ class FireflySweepView : public View {
      * empty file just leaves the built-ins as the only presets. */
     static constexpr const char16_t* kSdPresetsPath = u"/FIREFLY/PRESETS.TXT";
 
+    /* Baseline captures live here, one file per grid (named by the grid's
+     * start frequency -- see baseline_path()). Parent directory is created
+     * on demand by write_baseline_sd(). */
+    static constexpr const char16_t* kBaselineDir = u"/FIREFLY/BASELINE";
+
     /* Acquisition parameters, mirroring GlassView's
      * LOOKING_GLASS_MAX_SAMPLERATE / LOOKING_GLASS_SLICE_WIDTH_MAX and its
      * per-slice step (LOOKING_GLASS_SLICE_WIDTH_MAX * (256-6)/256, rounded). */
@@ -110,6 +118,19 @@ class FireflySweepView : public View {
     int8_t threshold_dbm_{-80};
     ::firefly::SweepFoldConfig fold_cfg_{8, 2};
 
+    /* FireflyBins doesn't expose its start_hz, so the current grid's start is
+     * tracked here (set alongside bins_ in apply_preset()) for baseline
+     * save/load naming and grid-match checks. */
+    uint64_t bins_start_hz_{kDefaultStartHz};
+
+    /* Diff-against-baseline mode: when enabled, refresh_suspects() loads the
+     * baseline for the current grid and flags bins that rose delta_db above
+     * it (via the pure global-namespace flag()), instead of the absolute
+     * threshold_dbm_ path. Falls back to the absolute path if no matching
+     * baseline is present. */
+    bool diff_enabled_{false};
+    DiffConfig diff_cfg_{10, -90, {}};
+
     rf::Frequency f_start_{static_cast<rf::Frequency>(kDefaultStartHz)};
     rf::Frequency f_end_{static_cast<rf::Frequency>(kDefaultStartHz + kBinCount * kBinSizeHz)};
     rf::Frequency f_center_ini_{0};
@@ -133,6 +154,8 @@ class FireflySweepView : public View {
     void load_presets();
     void apply_preset(std::size_t index);
     static const char* band_role_label(BandRole band);
+    std::filesystem::path baseline_path() const;
+    void save_baseline();
 
     Text text_title{
         {UI_POS_X(0), UI_POS_Y(0), UI_POS_WIDTH(30), 16},
@@ -176,6 +199,41 @@ class FireflySweepView : public View {
         {{UI_POS_X(0), UI_POS_Y(11), UI_POS_WIDTH(30), 16}, ""},
         {{UI_POS_X(0), UI_POS_Y(12), UI_POS_WIDTH(30), 16}, ""},
     }};
+
+    Checkbox field_diff{
+        {UI_POS_X(0), UI_POS_Y(13)},
+        8,
+        "Diff"};
+
+    Button button_save_baseline{
+        {UI_POS_X(9), UI_POS_Y(13), UI_POS_WIDTH(20), 16},
+        "Save baseline"};
+
+    Text text_delta_label{
+        {UI_POS_X(0), UI_POS_Y(14), UI_POS_WIDTH(9), 16},
+        "DELTA:"};
+
+    NumberField field_delta_db{
+        {UI_POS_X(9), UI_POS_Y(14)},
+        4,
+        {0, 60},
+        1,
+        ' '};
+
+    Text text_floor_label{
+        {UI_POS_X(0), UI_POS_Y(15), UI_POS_WIDTH(9), 16},
+        "FLOOR:"};
+
+    NumberField field_floor_dbm{
+        {UI_POS_X(9), UI_POS_Y(15)},
+        4,
+        {-100, 0},
+        5,
+        ' '};
+
+    Text text_diff_note{
+        {UI_POS_X(0), UI_POS_Y(16), UI_POS_WIDTH(30), 16},
+        ""};
 
     Button button_done{
         {UI_POS_X_CENTER(12), UI_POS_Y_BOTTOM(3), UI_POS_WIDTH(12), 24},
