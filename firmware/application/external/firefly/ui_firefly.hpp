@@ -53,6 +53,13 @@ class FireflyView : public View {
         {UI_POS_X_CENTER(12), 9 * 16, UI_POS_WIDTH(12), 24},
         "Sweep"};
 
+    // Manual entry point: opens FireflyLocateView directly on the current target
+    // frequency; the operator sets the exact frequency inside the view.
+    // Sweep->suspect->Locate wiring is deferred to the Phase 5 guided flow.
+    Button button_locate{
+        {UI_POS_X_CENTER(12), 9 * 16 + 32, UI_POS_WIDTH(12), 24},
+        "Locate"};
+
     Button button_done{
         {UI_POS_X_CENTER(12), UI_POS_Y_BOTTOM(3), UI_POS_WIDTH(12), 24},
         "Done"};

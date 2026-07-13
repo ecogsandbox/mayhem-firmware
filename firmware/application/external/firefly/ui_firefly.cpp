@@ -22,7 +22,10 @@
  */
 
 #include "ui_firefly.hpp"
+#include "ui_firefly_locate.hpp"
 #include "ui_firefly_sweep.hpp"
+#include "portapack.hpp"
+#include "receiver_model.hpp"
 
 namespace ui::external_app::firefly {
 
@@ -31,9 +34,19 @@ FireflyView::FireflyView(NavigationView& nav)
     add_children({&text_title,
                   &text_placeholder,
                   &button_sweep,
+                  &button_locate,
                   &button_done});
 
     button_sweep.on_select = [&nav](Button&) { nav.push<FireflySweepView>(); };
+
+    // Manual Locate entry: open the Locate (RSSI proximity) view directly on the
+    // current target frequency. The operator sets the exact frequency inside the
+    // view via its own frequency field. (Do NOT chain through a FrequencyKeypadView
+    // here and push from its on_changed: the keypad's Save calls on_changed then
+    // nav.pop(), which would immediately pop the just-pushed Locate view.)
+    button_locate.on_select = [&nav](Button&) {
+        nav.push<FireflyLocateView>(portapack::receiver_model.target_frequency());
+    };
 
     button_done.on_select = [&nav](Button&) { nav.pop(); };
 }
